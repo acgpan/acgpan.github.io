@@ -300,3 +300,11 @@ test('Each HTML route is unique, reachable and canonical. Only contextual, appro
     for (let [a, b] of pairs) assert.ok(routes.has('/compare/' + id + '/' + a + '-' + b + '/'))
   }
 })
+
+test('IndexNow proof lives at the site root and stays outside the sitemap', () => {
+  const proofs = readdirSync('public').filter((name) => /^[a-f0-9]{32}\.txt$/.test(name))
+  assert.equal(proofs.length, 1)
+  const file = proofs[0]
+  assert.equal(read('/' + file), file.slice(0, -4))
+  assert.ok(!routes.has('/' + file))
+})

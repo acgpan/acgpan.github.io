@@ -491,6 +491,9 @@ save(
     topics: topics.map((t) => [t.id, t.title, t.n, t.byDrive, t.pairs.map((p) => [p.a, p.b, p.union])]),
   }),
 )
+// Public IndexNow ownership proof. Keep it stable across builds.
+const indexNowKey = 'd09738b6793d47e2b030f661e489f4d7'
+save('/' + indexNowKey + '.txt', indexNowKey)
 save('/robots.txt', `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`)
 save(
   '/sitemap.xml',
