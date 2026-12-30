@@ -33,6 +33,25 @@ async function runFinder() {
   const response = await fetch('/index-data.json')
   if (!response.ok) throw Error('index')
   const { drives, topics } = await response.json()
+  // Keep the destination under the verified origin. Never put the user's search text in a link.
+  const slot = document.querySelector('#finder-refs .refitems')
+  const directory = slot.querySelector('a').cloneNode(true)
+  function syncSources(selected = []) {
+    const ids = [...selected].filter((id) => Object.hasOwn(drives, id))
+    if (!ids.length) {
+      slot.replaceChildren(directory.cloneNode(true))
+      return
+    }
+    slot.replaceChildren(
+      ...ids.map((id) => {
+        const el = directory.cloneNode(true)
+        el.href = new URL('/posts/pan/' + encodeURIComponent(id), directory.href).href
+        el.firstChild.textContent = drives[id] + ' '
+        return el
+      }),
+    )
+  }
+
   const norm = (s) =>
     s
       .normalize('NFKC')
@@ -68,6 +87,7 @@ async function runFinder() {
     shown = 0
     more.hidden = true
     if (one.value && two.value === one.value) {
+      syncSources()
       status.textContent = '请选两个不同的网盘。'
       return
     }
@@ -94,9 +114,11 @@ async function runFinder() {
       else tags.push(word)
     }
     if (chosen.size > 2) {
+      syncSources()
       status.textContent = '一次最多比较两个网盘，请减少输入的盘名或重置筛选。'
       return
     }
+    syncSources(chosen)
     const [first, second] = chosen
     if (!tags.length && first && !second)
       items.push([drives[first] + ' · 所有分类', '/drive/' + first + '/', '查看这个网盘的完整分布 →'])

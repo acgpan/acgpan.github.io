@@ -102,11 +102,107 @@ test('Each HTML route is unique, reachable and canonical. Only contextual, appro
   assert.equal(routes.size, locations.length)
   assert.equal(routes.size, topics.length + nPairs + ordered.length + 5)
   assert.ok(files.reduce((sz, f) => sz + statSync('public/' + f).size, 0) < 200e6)
-  const sources = new Map([
-    ['/method/', '/dmca'],
-    ...ordered.map((id) => ['/drive/' + id + '/', '/posts/pan/' + id]),
-    ...Object.keys(kinds).map((id) => ['/topic/' + id + '/', '/posts/category/' + id]),
+  const catalogs = new Map([
+    ['/', ['/posts']],
+    ['/404.html', ['/posts']],
+    [
+      '/tags/',
+      ['多结局', '科幻', 'ARPG', '恐怖', '英文', '全彩', 'MP3'].map(
+        (name) => '/posts/tags/' + encodeURIComponent(name),
+      ),
+    ],
+    ['/drives/', ['/posts']],
+    ['/method/', ['/posts', '/dmca']],
+    ['/explore/', ['/posts']],
+    ...ordered.map((id) => ['/drive/' + id + '/', ['/posts/pan/' + id]]),
   ])
+  const mappedTags = new Set([
+    'PC',
+    '安卓',
+    '双端',
+    'VR',
+    '中文',
+    '官中',
+    '汉化',
+    '机翻',
+    '日语',
+    '英文',
+    '字幕',
+    '中配',
+    '生肉',
+    'RPG',
+    'SLG',
+    'ACT',
+    'ADV',
+    'GAL',
+    'JRPG',
+    '互动SLG',
+    '沙盒',
+    '放置',
+    '经营',
+    '休闲',
+    '冒险',
+    '动作',
+    '战斗',
+    '剧情',
+    '多结局',
+    '养成',
+    'ARPG',
+    '2D',
+    '3D',
+    '动态',
+    '全动态',
+    'Live2D',
+    '像素',
+    'MMD',
+    'VAM',
+    'AI',
+    '全彩',
+    '1080P',
+    '4K',
+    '30fps',
+    'MKV',
+    'WEB',
+    '配音',
+    '全CV',
+    'ASMR',
+    '同人音声',
+    'MP3',
+    '同人',
+    '日常',
+    '奇幻',
+    '科幻',
+    '喜剧',
+    '恐怖',
+    '欧美',
+    '日式',
+    '国漫',
+    '游戏改',
+    '漫画改',
+    'AI短剧',
+    '电视剧',
+    'R18',
+    '合集',
+    '更新',
+    '新作',
+    '完结',
+    '单行本',
+  ])
+  const pan = (k) => '/posts/pan/' + k
+  for (let t of topics) {
+    let list = []
+    for (let id of t.keys) {
+      if (Object.hasOwn(kinds, id)) list.push('/posts/category/' + id)
+      if (mappedTags.has(names[id][1])) list.push('/posts/tags/' + encodeURIComponent(names[id][1]))
+    }
+    if (!list.length) list.push(pan(Object.entries(t.byDrive).sort((a, b) => b[1] - a[1])[0][0]))
+    catalogs.set(path(t), list)
+    for (let { a, b } of t.pairs) catalogs.set(matchPath(t, { a, b }), [pan(a), pan(b)])
+  }
+  const targets = new Set()
+  let references = 0
+  assert.equal(catalogs.size, routes.size + 1)
+
   const assets = new Set(files),
     titles = new Set(),
     descs = new Set(),
@@ -136,7 +232,13 @@ test('Each HTML route is unique, reachable and canonical. Only contextual, appro
           assert.equal(href, host + route)
           continue
         }
-        assert.ok(s.includes('<a rel="nofollow noopener noreferrer" target="_blank" href="' + href + '">'))
+        assert.ok(
+          s.includes(
+            '<a href="' +
+              href +
+              '" target="_blank" rel="noopener" referrerpolicy="strict-origin-when-cross-origin">',
+          ),
+        )
         out.push(href)
         continue
       }
@@ -148,9 +250,36 @@ test('Each HTML route is unique, reachable and canonical. Only contextual, appro
         links.get(route).push(p)
       }
     }
-    assert.deepEqual(out, sources.has(route) ? ['https://www.v2dao.com' + sources.get(route)] : [])
+    assert.ok(s.includes('<aside class="refbox" aria-label="主站来源"'))
+    assert.equal(s.match(/class="refbox"/g)?.length, 1)
+    assert.doesNotMatch(s, /<details\b|nofollow|noreferrer|no-referrer|<meta[^>]+refresh/i)
+    assert.ok(out.length >= 1, route)
+    assert.equal(out.length, new Set(out).size)
+    assert.deepEqual(
+      out,
+      catalogs.get(route).map((p) => 'https://www.v2dao.com' + p),
+      route,
+    )
+    const pane = s.match(/<aside class="refbox"[^>]*>(.*?)<\/aside>/s)?.[1]
+    assert.ok(pane.includes('自营 · 18+'))
+    for (const href of out) {
+      assert.ok(pane.includes('href="' + href + '"'))
+      targets.add(href)
+    }
+    if (route !== '/404.html') references += out.length
   }
+  console.log(
+    'Directory coverage',
+    routes.size,
+    'routes,',
+    references,
+    'references,',
+    targets.size,
+    'unique URLs',
+  )
+  assert.equal(targets.size, 94)
   const queue = ['/']
+
   while (queue.length) {
     const key = queue.pop()
     if (!seen.has(key)) {

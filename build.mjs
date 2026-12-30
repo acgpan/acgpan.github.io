@@ -83,8 +83,105 @@ const topicsLink = link('/tags/', '资源索引')
 const drivesLink = link('/drives/', '网盘对照')
 const disks = (t) => board(t.ranking, t.n, disk, (k) => drives[k])
 const cloud = (ts) => `<div class="tags">${ts.map((t) => link(path(t), t.title)).join('')}</div>`
-const source = (href, text) =>
-  `<details class="source"><summary>18+ · 查看自营来源</summary><p>以下入口前往同一运营方的 V2DAO，仅供成年人自行核对。标签不代表授权或资源可用。</p><a rel="nofollow noopener noreferrer" target="_blank" href="https://www.v2dao.com${href}">${text} ${arrow}</a></details>`
+const mainSite = 'https://www.v2dao.com'
+const verifiedTags = new Set([
+  'pc',
+  'android',
+  'dual',
+  'vr',
+  'zh',
+  'official',
+  'cn',
+  'mt',
+  'jp',
+  'en',
+  'sub',
+  'voice',
+  'orig',
+  'rpg',
+  'slg',
+  'act',
+  'adv',
+  'gal',
+  'jrpg',
+  'interactive',
+  'sandbox',
+  'idle',
+  'sim',
+  'casual',
+  'explore',
+  'action',
+  'combat',
+  'story',
+  'end',
+  'train',
+  'arpg',
+  'twod',
+  'threed',
+  'moving',
+  'full',
+  'live',
+  'pixels',
+  'mmd',
+  'vam',
+  'ai',
+  'color',
+  'fhd',
+  'uhd',
+  'fps',
+  'mkv',
+  'web',
+  'cv',
+  'allcv',
+  'asmr',
+  'sound',
+  'mp3',
+  'fic',
+  'daily',
+  'fantasy',
+  'scifi',
+  'comedy',
+  'horror',
+  'west',
+  'east',
+  'cncomic',
+  'gorigin',
+  'corigin',
+  'aishort',
+  'dramatext',
+  'r18',
+  'set',
+  'update',
+  'fresh',
+  'finish',
+  'vol',
+])
+const resourceDirectory = ['/posts', '全部网盘资源']
+const diskLink = (k, prefix = '') => ['/posts/pan/' + k, prefix + drives[k]]
+const references = (text, links, options = '') => {
+  if (!links.length || new Set(links.map((l) => l[0])).size !== links.length)
+    throw Error('Missing or duplicate reference')
+  return `<aside class="refbox" aria-label="主站来源"${options}><div><strong>V2DAO <small>自营 · 18+</small></strong><p>${text}</p></div><div class="refitems">${links.map(([target, title]) => `<a href="${mainSite}${target}" target="_blank" rel="noopener" referrerpolicy="strict-origin-when-cross-origin">${title} ${arrow}</a>`).join('')}</div></aside>`
+}
+const topicReferences = (t) => {
+  const entries = t.keys.flatMap((id) => {
+    if (id in kinds) return [['/posts/category/' + id, kinds[id] + '分类']]
+    if (verifiedTags.has(id)) return [['/posts/tags/' + encodeURIComponent(label(id)), label(id) + '专题']]
+    return []
+  })
+  if (entries.length)
+    return references(
+      entries.length === 1
+        ? '查看主站对应目录，列表按主站当前收录显示。'
+        : '各入口分别打开单项条件，本站统计采用多条件交集。',
+      entries,
+    )
+  const [pan, n] = t.ranking[0]
+  return references(`本组 ${fmt(t.n)} 条记录中，${fmt(n)} 条标有${drives[pan]}。可查看该盘的完整目录。`, [
+    diskLink(pan),
+  ])
+}
+
 const search = `<form class="search" role="search" action="/explore/" method="get"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input type="search" id="q" maxlength="90" name="q" aria-label="搜索网盘或规格" placeholder="试试 百度网盘、安卓 RPG、3D 动画"><button>搜索</button></form>`
 const art = `<svg class="art" viewBox="0 0 400 300" fill="none" aria-hidden="true">
 <defs><pattern id="dots" patternUnits="userSpaceOnUse" width="17" height="17"><circle cx="6" cy="7" r="1.2" fill="#81dcca" opacity=".43"/></pattern></defs>
@@ -104,7 +201,7 @@ const art = `<svg class="art" viewBox="0 0 400 300" fill="none" aria-hidden="tru
 const quick = ['pc', 'android', 'r18', 'rpg', 'threed', 'mmd'].map((k) => byId.get(k))
 const home = `<section class="hero"><div><div class="kicker"><i></i> 目录快照　${data.asOf.replaceAll('-', '.')}</div>
 <h1>ACG <em>网盘</em>资源索引</h1><p>从 ${fmt(total)} 条目录记录里，查规格、看容量、对比 ${ordered.length} 个网盘的覆盖情况。</p>
-${search}${cloud(quick)}</div>${art}</section>
+${search}${cloud(quick)}</div>${art}</section>${references('查看网盘资源列表，核对最近收录。', [resourceDirectory])}
 <section>${heading('按类别浏览', more('/tags/', '全部规格'))}<div class="cats">${Object.entries(kinds)
   .map(([k, v], i) =>
     link(
@@ -138,6 +235,15 @@ page(
   `按游戏、动画、漫画、音声等分类浏览 ${fmt(total)} 条 ACG 目录统计。比较百度网盘、夸克网盘、迅雷网盘等的覆盖差异，查看平台、语言和容量标记。仅限成年人。`,
   home,
 )
+const smallTopics = [...verifiedTags]
+  .filter((id) => !byId.has(id))
+  .map((id) => [id, count(sample.filter((row) => row.keys.includes(id)))])
+  .filter(([, n]) => n > 0 && n < 40)
+  .sort((a, b) => b[1] - a[1])
+const smallLinks = smallTopics.map(([id, n]) => [
+  '/posts/tags/' + encodeURIComponent(label(id)),
+  label(id) + ' · ' + fmt(n) + ' 条',
+])
 const groups = [...new Set(single.map((t) => names[t.id][0]))]
 page(
   '/tags/',
@@ -151,7 +257,13 @@ page(
     ) +
     groups
       .map((g) => `<section>${heading(g)}${tiles(single.filter((t) => names[t.id][0] === g))}</section>`)
-      .join(''),
+      .join('') +
+    (smallLinks.length
+      ? '<section>' +
+        heading('样本较少的规格') +
+        references('以下标签在盘签中少于 40 条，未单列统计页。点击可查主站同名专题。', smallLinks) +
+        '</section>'
+      : references('查看主站的资源分类。', [resourceDirectory])),
 )
 page(
   '/drives/',
@@ -169,6 +281,7 @@ page(
       ['对照页', fmt(nPairs), '按专题分别统计'],
     ]) +
     heading('全部网盘', more('/explore/', '选择两个网盘')) +
+    references('比较覆盖时，留意同一资源可能同时标记多个网盘。', [resourceDirectory]) +
     disks(all),
 )
 const options = ordered.map((k) => `<option value="${k}">${drives[k]}</option>`).join('')
@@ -182,7 +295,7 @@ page(
       '查找资源与对照',
       '输入一个或多个网盘名、分类或规格，用空格分开。也可以直接选择两个网盘。',
     ) +
-    `<section class="lookup">${search}<div class="selects"><label>网盘一<select id="one"><option value="">不限</option>${options}</select></label><label>网盘二<select id="two"><option value="">不限</option>${options}</select></label>${link('/explore/', '重置')}</div></section><div id="results"><p role="status">正在读取本地索引…</p><noscript>启用脚本后可组合筛选。</noscript></div><section>${heading('按标签浏览', more('/tags/'))}${cloud(quick)}</section>`,
+    `<section class="lookup">${search}<div class="selects"><label>网盘一<select id="one"><option value="">不限</option>${options}</select></label><label>网盘二<select id="two"><option value="">不限</option>${options}</select></label>${link('/explore/', '重置')}</div></section>${references('按盘名打开主站列表。搜索词只在盘签内匹配。', [resourceDirectory], ' id="finder-refs"')}<div id="results"><p role="status">正在读取本地索引…</p><noscript>启用脚本后可组合筛选。</noscript></div><section>${heading('按标签浏览', more('/tags/'))}${cloud(quick)}</section>`,
 )
 const sizeLabels = [...bins, '未标或不确定']
 function capacity(t) {
@@ -217,13 +330,13 @@ for (let [k, name] of Object.entries(drives)) {
   let c =
     crumbs([drivesLink, name]) +
     lead('网盘档案', name + ' · ACG 资源分布', desc) +
+    references('核对' + name + '的主站最新列表。', [diskLink(k)]) +
     cards([
       ['目录覆盖', pct(d.n, total), fmt(d.n) + ' 条'],
       ['仅标这个盘', fmt(d.n - d.multi), '按本站的网盘范围'],
       ['有容量标记', fmt(d.sized), pct(d.sized, d.n) + ' 的记录'],
     ])
   c += `<div class="cols">${withKind(d)}${capacity(d)}${extra}<section>${heading('常见标签', more('/explore/?a=' + k, '筛选专题'))}${board(picks, d.n, (id) => path(byId.get(id)), label)}<p class="note">点击标签可查看该标签在所有网盘的分布。样本较小时请谨慎解读。</p></section></div>`
-  c += source('/posts/pan/' + k, '核对 ' + name + ' 分类')
   page(disk(k), name + ' ACG 资源与多盘覆盖', desc, c, '/drives/')
 }
 const notes = {
@@ -258,12 +371,14 @@ for (let t of topics) {
       ['记录总数', fmt(t.n), pct(t.n, total) + ' 的全站样本'],
       ['多盘记录', pct(t.multi, t.n), fmt(t.multi) + ' 条'],
       ['可对比的组合', fmt(t.pairs.length), '每个组合只收录一次'],
-    ]) + notesFor(t)
+    ]) +
+    notesFor(t) +
+    topicReferences(t)
   c += `<div class="cols"><section>${heading('网盘覆盖')}${disks(t)}<p class="note">同一记录可能在多行出现。点击盘名可查看该盘的完整分布。</p></section>${capacity(t)}</div>`
   if (t.pairs.length) c += pairsOf(t)
   if (t.neighbors.length) c += `<section>${heading('进一步筛选')}${tiles(t.neighbors)}</section>`
   if (t.parents?.length) c += `<section>${heading('放宽条件')}${cloud(t.parents)}</section>`
-  if (t.id in kinds) c += source('/posts/category/' + t.id, '核对 ' + kinds[t.id] + ' 分类')
+
   page(path(t), t.title + ' 资源的网盘分布与容量', desc, c, '/tags/')
 }
 function chart(rows, a, b) {
@@ -332,6 +447,10 @@ for (let t of topics)
    )
    .join('')}</div>
  <p class="note">按单盘覆盖计算，${left === right ? '两者条数相同。' : (left > right ? A : B) + ' 多覆盖 ' + fmt(Math.abs(left - right)) + ' 条。'}两盘交集占并集的 ${pct(both, union)}，数据仅反映本专题内的标签。</p></section>`
+    c += references('分别打开 A、B 两盘的主站目录。两边的记录可能重叠。', [
+      diskLink(a, 'A · '),
+      diskLink(b, 'B · '),
+    ])
     c += `<div class="cols tables">${chart(t.rows, a, b)}</div><p class="note">容量按标称值分组，日期为目录录入时间。${link('/method/', '查看统计口径')}</p>`
     c +=
       heading('继续查看') +
@@ -352,13 +471,16 @@ page(
 <h2>一条是怎样算的？</h2><p>每条记录归入一个主分类，可以同时标记多个网盘和规格。同一作品的多个版本可能各有一条记录。多个网盘的数量不能直接相加。例如 A 标记了 12 条，B 标记了 9 条，两者共有 4 条，那么合计覆盖 17 条，已有 A 时再查 B 可补充 5 条。</p>
 <h2>规格与容量</h2><p>平台、语言、画面等来自原目录标签及标题中文字的规则匹配。中文涵盖官中、汉化等标记，RPG 包含 JRPG 等子类。并非每条记录都写明了所有属性。标签可能不准确，也无法说明兼容性、翻译质量、当前可用性或分发授权。</p><p>共 ${fmt(all.sized)} 条能提取单一容量。GB、G 按 1,000 MB 估算，未标单位、出现多个容量或数值异常时不估算。区间包含下限，不含上限。这个数字不能用来推断解压空间或实际流量。</p>
 <h2>专题与比较</h2><p>一个专题最多选取三个不同维度，至少有 40 条记录。去掉任一条件后，记录数至少增加 5 条，且增幅至少为原集合的 10%。两盘各需 10 条以上记录，且各自相较对方至少多出 5 条独有记录。完全相同的专题样本以及同一对网盘中相同的覆盖集合只保留一次，因此有些筛选条件没有单列页面。</p>
-<h2>来源与权利反馈</h2><p>本站只发布汇总指标，页面不包含作品正文、网盘文件、分享地址或提取码。盘名属于各自品牌，本站与网盘服务商没有合作或背书关系。目录页的站外来源需读者主动打开。若发现统计错误或涉及权利问题，请提供本页地址、对应标签与说明。</p>${source('/dmca', '查看版权政策与反馈方式')}</article>`,
+<h2>来源与权利反馈</h2><p>本站只发布汇总指标，页面不包含作品正文、网盘文件、分享地址或提取码。盘名属于各自品牌，本站与网盘服务商没有合作或背书关系。每页提供 V2DAO 的自营来源，点击后在新标签打开。标签与网盘列表分别展示各自的实时收录，数量可能与快照不同。若发现统计错误或涉及权利问题，请提供本页地址、对应标签与说明。</p>${references('核对主站目录，或查询权利人反馈流程。', [resourceDirectory, ['/dmca', '版权政策与反馈']])}</article>`,
 )
 page(
   '/404.html',
   '没有找到这个页面',
   '返回资源索引重新选择标签。',
-  lead('404', '没有找到这一页', '可以重新选择分类或搜索规格。') + search + cloud(quick),
+  lead('404', '没有找到这一页', '可以重新选择分类或搜索规格。') +
+    search +
+    cloud(quick) +
+    references('也可以在主站从头查找。', [resourceDirectory]),
   '',
   true,
 )
